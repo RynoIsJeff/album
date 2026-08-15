@@ -4,6 +4,8 @@ import { useState, useCallback, useEffect } from "react"
 import { useDropzone } from "react-dropzone"
 import { upload } from "@vercel/blob/client"
 import PeopleTagInput from "@/components/people/PeopleTagInput"
+import GooglePhotosPicker from "./GooglePhotosPicker"
+import DatePartsInput from "./DatePartsInput"
 
 type UploadedFile = {
   file: File
@@ -263,6 +265,16 @@ export default function PhotoUploadForm() {
 
   return (
     <div className="space-y-4">
+      {/* Google Photos button — primary on mobile */}
+      <GooglePhotosPicker onFiles={(newFiles) => onDrop(newFiles)} />
+
+      {/* Divider */}
+      <div className="flex items-center gap-3">
+        <div className="flex-1 h-px" style={{ background: "var(--border)" }} />
+        <span className="text-xs" style={{ color: "var(--muted)" }}>or</span>
+        <div className="flex-1 h-px" style={{ background: "var(--border)" }} />
+      </div>
+
       {/* Drop zone / tap target */}
       <div
         {...getRootProps()}
@@ -270,16 +282,16 @@ export default function PhotoUploadForm() {
         style={{
           borderColor: isDragActive ? "#78716c" : "var(--border)",
           background: isDragActive ? "var(--sepia-light)" : "white",
-          padding: files.length === 0 ? "2.5rem 1.5rem" : "1rem 1.5rem",
+          padding: files.length === 0 ? "2rem 1.5rem" : "1rem 1.5rem",
         }}
       >
         <input {...getInputProps()} />
         {files.length === 0 ? (
           <div className="text-center">
-            <p className="text-4xl mb-3">📷</p>
+            <p className="text-3xl mb-2">📷</p>
             <p className="font-medium text-base">
               <span className="hidden md:inline">Drag photos here, or </span>
-              <span className="underline underline-offset-2">tap to select photos</span>
+              <span className="underline underline-offset-2">tap to select from device</span>
             </p>
             <p className="text-sm mt-1" style={{ color: "var(--muted)" }}>
               JPEG, PNG, WebP, TIFF — multiple files supported
@@ -367,49 +379,50 @@ export default function PhotoUploadForm() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {/* Date */}
                   <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--muted)" }}>
-                        Date taken
-                      </label>
-                      <div className="flex rounded-lg border overflow-hidden text-xs" style={{ borderColor: "var(--border)" }}>
-                        <button
-                          type="button"
-                          onClick={() => updateMeta(uf.file.name, { dateMode: "full" })}
-                          className="px-2.5 py-1 transition-colors"
-                          style={meta.dateMode === "full"
-                            ? { background: "var(--foreground)", color: "var(--background)" }
-                            : { color: "var(--muted)" }}
-                        >
-                          Full date
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => updateMeta(uf.file.name, { dateMode: "year" })}
-                          className="px-2.5 py-1 transition-colors"
-                          style={meta.dateMode === "year"
-                            ? { background: "var(--foreground)", color: "var(--background)" }
-                            : { color: "var(--muted)" }}
-                        >
-                          Year only
-                        </button>
-                      </div>
+                    <label className="text-xs font-semibold uppercase tracking-wide block mb-2" style={{ color: "var(--muted)" }}>
+                      Date taken
+                    </label>
+                    {/* Full-width segmented control — easy tap target on mobile */}
+                    <div className="flex rounded-lg border overflow-hidden mb-2 text-sm" style={{ borderColor: "var(--border)" }}>
+                      <button
+                        type="button"
+                        onClick={() => updateMeta(uf.file.name, { dateMode: "full" })}
+                        className="flex-1 py-2.5 font-medium transition-colors"
+                        style={meta.dateMode === "full"
+                          ? { background: "var(--foreground)", color: "var(--background)" }
+                          : { color: "var(--muted)" }}
+                      >
+                        Full date
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateMeta(uf.file.name, { dateMode: "year" })}
+                        className="flex-1 py-2.5 font-medium transition-colors"
+                        style={meta.dateMode === "year"
+                          ? { background: "var(--foreground)", color: "var(--background)" }
+                          : { color: "var(--muted)" }}
+                      >
+                        Year only
+                      </button>
                     </div>
                     {meta.dateMode === "full" ? (
-                      <input
-                        type="date"
+                      <DatePartsInput
                         value={meta.takenAt}
-                        onChange={(e) => updateMeta(uf.file.name, { takenAt: e.target.value })}
-                        className="w-full px-3 py-3 text-sm rounded-xl border outline-none focus:border-stone-400"
-                        style={{ borderColor: "var(--border)" }}
+                        onChange={(v) => updateMeta(uf.file.name, { takenAt: v })}
+                        variant="light"
                       />
                     ) : (
                       <input
-                        type="number"
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
                         value={meta.takenYear}
-                        onChange={(e) => updateMeta(uf.file.name, { takenYear: e.target.value })}
+                        onChange={(e) => {
+                          const v = e.target.value.replace(/\D/g, "").slice(0, 4)
+                          updateMeta(uf.file.name, { takenYear: v })
+                        }}
                         placeholder="e.g. 1975"
-                        min={1800}
-                        max={new Date().getFullYear()}
+                        maxLength={4}
                         className="w-full px-3 py-3 text-sm rounded-xl border outline-none focus:border-stone-400"
                         style={{ borderColor: "var(--border)" }}
                       />

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import { PhotoSummary } from "@/types"
 import PeopleTagInput from "@/components/people/PeopleTagInput"
+import DatePartsInput from "@/components/photos/DatePartsInput"
 
 type Props = {
   photo: PhotoSummary
@@ -12,7 +13,6 @@ type Props = {
 
 export default function PhotoEditForm({ photo, onSave, onCancel }: Props) {
   const [caption, setCaption] = useState(photo.caption ?? "")
-  // Year-only if photo has takenYear but no full takenAt date
   const isYearOnly = !photo.takenAt && !!photo.takenYear
   const [dateMode, setDateMode] = useState<"full" | "year">(isYearOnly ? "year" : "full")
   const [takenAt, setTakenAt] = useState(photo.takenAt ? photo.takenAt.slice(0, 10) : "")
@@ -43,13 +43,10 @@ export default function PhotoEditForm({ photo, onSave, onCancel }: Props) {
     setSaving(true)
     setError("")
     try {
-      // Resolve album
       let albumId: string | null = null
       const trimmed = albumName.trim()
       if (trimmed) {
-        const existing = albums.find(
-          (a) => a.name.toLowerCase() === trimmed.toLowerCase()
-        )
+        const existing = albums.find((a) => a.name.toLowerCase() === trimmed.toLowerCase())
         if (existing) {
           albumId = existing.id
         } else {
@@ -63,13 +60,11 @@ export default function PhotoEditForm({ photo, onSave, onCancel }: Props) {
         }
       }
 
-      // Auto-flush: include any name still typed in the input but not yet added
       const pendingInput = peopleInput.trim()
       const allPeopleNames = pendingInput && !peopleNames.includes(pendingInput)
         ? [...peopleNames, pendingInput]
         : peopleNames
 
-      // Resolve people
       const peopleIds: string[] = []
       for (const name of allPeopleNames) {
         const r = await fetch("/api/people", {
@@ -87,7 +82,6 @@ export default function PhotoEditForm({ photo, onSave, onCancel }: Props) {
           ? (takenYear ? parseInt(takenYear) : null)
           : (takenAt ? new Date(takenAt).getFullYear() : null)
 
-      // Save
       const r = await fetch(`/api/photos/${photo.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -107,83 +101,86 @@ export default function PhotoEditForm({ photo, onSave, onCancel }: Props) {
     }
   }
 
+  const inputCls = "w-full px-3 py-3 text-sm rounded-lg bg-white/10 text-white placeholder-white/30 border border-white/20 outline-none focus:border-white/50"
+
   return (
     <div className="space-y-3" onClick={(e) => e.stopPropagation()}>
+      {/* Caption */}
       <div>
         <label className="text-xs font-medium text-white/70 block mb-1">Caption</label>
         <textarea
           value={caption}
           onChange={(e) => setCaption(e.target.value)}
           placeholder="What's happening in this photo?"
-          rows={3}
-          className="w-full px-3 py-2 text-sm rounded-lg bg-white/10 text-white placeholder-white/30 border border-white/20 outline-none focus:border-white/50 resize-y"
+          rows={2}
+          className={`${inputCls} resize-y`}
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <div className="flex items-center justify-between mb-1">
-            <label className="text-xs font-medium text-white/70">Date taken</label>
-            <div className="flex rounded border text-xs overflow-hidden border-white/20">
-              <button
-                type="button"
-                onClick={() => setDateMode("full")}
-                className="px-2 py-0.5 transition-colors"
-                style={dateMode === "full"
-                  ? { background: "rgba(255,255,255,0.9)", color: "#1c1917" }
-                  : { color: "rgba(255,255,255,0.5)" }}
-              >
-                Full
-              </button>
-              <button
-                type="button"
-                onClick={() => setDateMode("year")}
-                className="px-2 py-0.5 transition-colors"
-                style={dateMode === "year"
-                  ? { background: "rgba(255,255,255,0.9)", color: "#1c1917" }
-                  : { color: "rgba(255,255,255,0.5)" }}
-              >
-                Year
-              </button>
-            </div>
-          </div>
-          {dateMode === "full" ? (
-            <input
-              type="date"
-              value={takenAt}
-              onChange={(e) => setTakenAt(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-lg bg-white/10 text-white border border-white/20 outline-none focus:border-white/50"
-            />
-          ) : (
-            <input
-              type="number"
-              value={takenYear}
-              onChange={(e) => setTakenYear(e.target.value)}
-              placeholder="e.g. 1975"
-              min={1800}
-              max={new Date().getFullYear()}
-              className="w-full px-3 py-2 text-sm rounded-lg bg-white/10 text-white placeholder-white/30 border border-white/20 outline-none focus:border-white/50"
-            />
-          )}
+      {/* Date taken — full width, stacked */}
+      <div>
+        <label className="text-xs font-medium text-white/70 block mb-2">Date taken</label>
+
+        {/* Segmented control — full width, easy to tap */}
+        <div className="flex rounded-lg border overflow-hidden mb-2 border-white/20">
+          <button
+            type="button"
+            onClick={() => setDateMode("full")}
+            className="flex-1 py-2.5 text-sm font-medium transition-colors"
+            style={dateMode === "full"
+              ? { background: "rgba(255,255,255,0.9)", color: "#1c1917" }
+              : { color: "rgba(255,255,255,0.55)" }}
+          >
+            Full date
+          </button>
+          <button
+            type="button"
+            onClick={() => setDateMode("year")}
+            className="flex-1 py-2.5 text-sm font-medium transition-colors"
+            style={dateMode === "year"
+              ? { background: "rgba(255,255,255,0.9)", color: "#1c1917" }
+              : { color: "rgba(255,255,255,0.55)" }}
+          >
+            Year only
+          </button>
         </div>
-        <div>
-          <label className="text-xs font-medium text-white/70 block mb-1">Album</label>
+
+        {dateMode === "full" ? (
+          <DatePartsInput value={takenAt} onChange={setTakenAt} variant="dark" />
+        ) : (
           <input
             type="text"
-            value={albumName}
-            onChange={(e) => setAlbumName(e.target.value)}
-            placeholder="Album name"
-            list="edit-photo-albums"
-            className="w-full px-3 py-2 text-sm rounded-lg bg-white/10 text-white placeholder-white/30 border border-white/20 outline-none focus:border-white/50"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            value={takenYear}
+            onChange={(e) => {
+              const v = e.target.value.replace(/\D/g, "").slice(0, 4)
+              setTakenYear(v)
+            }}
+            placeholder="e.g. 1975"
+            maxLength={4}
+            className={inputCls}
           />
-          <datalist id="edit-photo-albums">
-            {albums.map((a) => (
-              <option key={a.id} value={a.name} />
-            ))}
-          </datalist>
-        </div>
+        )}
       </div>
 
+      {/* Album */}
+      <div>
+        <label className="text-xs font-medium text-white/70 block mb-1">Album</label>
+        <input
+          type="text"
+          value={albumName}
+          onChange={(e) => setAlbumName(e.target.value)}
+          placeholder="Album name"
+          list="edit-photo-albums"
+          className={inputCls}
+        />
+        <datalist id="edit-photo-albums">
+          {albums.map((a) => <option key={a.id} value={a.name} />)}
+        </datalist>
+      </div>
+
+      {/* People */}
       <div>
         <label className="text-xs font-medium text-white/70 block mb-1">People</label>
         <PeopleTagInput
@@ -198,15 +195,13 @@ export default function PhotoEditForm({ photo, onSave, onCancel }: Props) {
             {peopleNames.map((name) => (
               <span
                 key={name}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-white/15 text-white"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-white/15 text-white"
               >
                 {name}
                 <button
                   type="button"
-                  onClick={() =>
-                    setPeopleNames((p) => p.filter((n) => n !== name))
-                  }
-                  className="text-white/60 hover:text-white leading-none"
+                  onClick={() => setPeopleNames((p) => p.filter((n) => n !== name))}
+                  className="text-white/60 hover:text-white leading-none text-sm"
                 >
                   ×
                 </button>
@@ -223,14 +218,14 @@ export default function PhotoEditForm({ photo, onSave, onCancel }: Props) {
           type="button"
           onClick={handleSave}
           disabled={saving}
-          className="flex-1 py-2 rounded-lg text-sm font-medium bg-white text-stone-900 hover:bg-white/90 disabled:opacity-50 transition-colors"
+          className="flex-1 py-3 rounded-lg text-sm font-semibold bg-white text-stone-900 hover:bg-white/90 disabled:opacity-50 transition-colors"
         >
           {saving ? "Saving…" : "Save changes"}
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="px-4 py-2 rounded-lg text-sm bg-white/10 hover:bg-white/20 text-white transition-colors"
+          className="px-5 py-3 rounded-lg text-sm bg-white/10 hover:bg-white/20 text-white transition-colors"
         >
           Cancel
         </button>
