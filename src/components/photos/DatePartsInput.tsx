@@ -17,8 +17,16 @@ export default function DatePartsInput({ value, onChange, variant = "light" }: P
   const mRef = useRef<HTMLInputElement>(null)
   const dRef = useRef<HTMLInputElement>(null)
 
+  // What we last sent up. The parent echoes it back as `value`, and that echo
+  // must not overwrite what is being typed: a single-digit month is emitted
+  // padded ("1" -> "01"), and syncing that back would fill the 2-char input
+  // and block the second digit.
+  const lastEmitted = useRef(value)
+
   // Sync when parent resets the value (e.g. switching photos)
   useEffect(() => {
+    if (value === lastEmitted.current) return
+    lastEmitted.current = value
     const p = value.match(/^(\d{4})-(\d{2})-(\d{2})$/)
     const ny = p?.[1] ?? ""
     const nm = p?.[2] ?? ""
@@ -27,12 +35,23 @@ export default function DatePartsInput({ value, onChange, variant = "light" }: P
   }, [value]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const emit = (year: string, month: string, day: string) => {
-    if (year.length === 4 && month.length >= 1 && day.length >= 1) {
-      onChange(`${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`)
-    } else {
-      onChange("")
-    }
+    const mo = Number(month)
+    const da = Number(day)
+    const complete =
+      year.length === 4 &&
+      month.length >= 1 && mo >= 1 && mo <= 12 &&
+      day.length >= 1 && da >= 1 && da <= 31
+    const next = complete
+      ? `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`
+      : ""
+    lastEmitted.current = next
+    onChange(next)
   }
+
+  // Pad "3" to "03" on blur, but drop a lone "0" rather than padding it to an
+  // out-of-range "00".
+  const padOnBlur = (part: string) =>
+    part.length === 1 ? (part === "0" ? "" : part.padStart(2, "0")) : part
 
   const isDark = variant === "dark"
   const inputCls = isDark
@@ -85,7 +104,8 @@ export default function DatePartsInput({ value, onChange, variant = "light" }: P
             if (v.length === 2) dRef.current?.focus()
           }}
           onBlur={() => {
-            if (m.length === 1) { const padded = m.padStart(2, "0"); setM(padded); emit(y, padded, d) }
+            const padded = padOnBlur(m)
+            if (padded !== m) { setM(padded); emit(y, padded, d) }
           }}
         />
         <p className={labelCls}>Month</p>
@@ -111,7 +131,8 @@ export default function DatePartsInput({ value, onChange, variant = "light" }: P
             emit(y, m, v)
           }}
           onBlur={() => {
-            if (d.length === 1) { const padded = d.padStart(2, "0"); setD(padded); emit(y, m, padded) }
+            const padded = padOnBlur(d)
+            if (padded !== d) { setD(padded); emit(y, m, padded) }
           }}
         />
         <p className={labelCls}>Day</p>
