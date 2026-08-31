@@ -8,30 +8,69 @@ interface Props {
   variant?: "light" | "dark"
 }
 
+type Parts = { y: string; m: string; d: string }
+
+function split(value: string): Parts {
+  const p = value.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  return { y: p?.[1] ?? "", m: p?.[2] ?? "", d: p?.[3] ?? "" }
+}
+
 export default function DatePartsInput({ value, onChange, variant = "light" }: Props) {
-  const parts = value.match(/^(\d{4})-(\d{2})-(\d{2})$/)
-  const [y, setY] = useState(parts?.[1] ?? "")
-  const [m, setM] = useState(parts?.[2] ?? "")
-  const [d, setD] = useState(parts?.[3] ?? "")
+  const [parts, setParts] = useState<Parts>(() => split(value))
+
+  // Mirrors `parts`, but updated synchronously inside the handlers. Auto-advance
+  // calls focus() from within onChange, so the previous field's blur runs before
+  // React has re-rendered — the blur handler has to see the digit that was just
+  // typed rather than the one from the last render.
+  const partsRef = useRef(parts)
+
+  // What we last sent up. The parent echoes it back as `value`, and that echo must
+  // not overwrite what is being typed: a single-digit month is emitted padded
+  // ("1" -> "01"), which would refill the 2-char input and block the next digit.
+  const lastEmitted = useRef(value)
 
   const mRef = useRef<HTMLInputElement>(null)
   const dRef = useRef<HTMLInputElement>(null)
 
-  // Sync when parent resets the value (e.g. switching photos)
+  // Sync when the parent changes the value itself (e.g. switching photos).
   useEffect(() => {
-    const p = value.match(/^(\d{4})-(\d{2})-(\d{2})$/)
-    const ny = p?.[1] ?? ""
-    const nm = p?.[2] ?? ""
-    const nd = p?.[3] ?? ""
-    setY(ny); setM(nm); setD(nd)
-  }, [value]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (value === lastEmitted.current) return
+    lastEmitted.current = value
+    const next = split(value)
+    partsRef.current = next
+    setParts(next)
+  }, [value])
 
-  const emit = (year: string, month: string, day: string) => {
-    if (year.length === 4 && month.length >= 1 && day.length >= 1) {
-      onChange(`${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`)
-    } else {
-      onChange("")
-    }
+  const commit = (next: Parts) => {
+    partsRef.current = next
+    setParts(next)
+
+    const mo = Number(next.m)
+    const da = Number(next.d)
+    const complete =
+      next.y.length === 4 &&
+      next.m.length >= 1 && mo >= 1 && mo <= 12 &&
+      next.d.length >= 1 && da >= 1 && da <= 31
+    const emitted = complete
+      ? `${next.y}-${next.m.padStart(2, "0")}-${next.d.padStart(2, "0")}`
+      : ""
+
+    lastEmitted.current = emitted
+    onChange(emitted)
+  }
+
+  const change = (key: keyof Parts, raw: string, max: number) => {
+    const v = raw.replace(/\D/g, "").slice(0, max)
+    commit({ ...partsRef.current, [key]: v })
+    return v
+  }
+
+  // Pad "3" to "03" when leaving the field, but drop a lone "0" rather than
+  // padding it to an out-of-range "00".
+  const padOnBlur = (key: "m" | "d") => {
+    const cur = partsRef.current[key]
+    if (cur.length !== 1) return
+    commit({ ...partsRef.current, [key]: cur === "0" ? "" : cur.padStart(2, "0") })
   }
 
   const isDark = variant === "dark"
@@ -51,14 +90,11 @@ export default function DatePartsInput({ value, onChange, variant = "light" }: P
           pattern="[0-9]*"
           placeholder="YYYY"
           maxLength={4}
-          value={y}
+          value={parts.y}
           className={inputCls}
           style={inputStyle}
           onChange={(e) => {
-            const v = e.target.value.replace(/\D/g, "").slice(0, 4)
-            setY(v)
-            emit(v, m, d)
-            if (v.length === 4) mRef.current?.focus()
+            if (change("y", e.target.value, 4).length === 4) mRef.current?.select()
           }}
         />
         <p className={labelCls}>Year</p>
@@ -75,18 +111,13 @@ export default function DatePartsInput({ value, onChange, variant = "light" }: P
           pattern="[0-9]*"
           placeholder="MM"
           maxLength={2}
-          value={m}
+          value={parts.m}
           className={inputCls}
           style={inputStyle}
           onChange={(e) => {
-            const v = e.target.value.replace(/\D/g, "").slice(0, 2)
-            setM(v)
-            emit(y, v, d)
-            if (v.length === 2) dRef.current?.focus()
+            if (change("m", e.target.value, 2).length === 2) dRef.current?.select()
           }}
-          onBlur={() => {
-            if (m.length === 1) { const padded = m.padStart(2, "0"); setM(padded); emit(y, padded, d) }
-          }}
+          onBlur={() => padOnBlur("m")}
         />
         <p className={labelCls}>Month</p>
       </div>
@@ -102,17 +133,11 @@ export default function DatePartsInput({ value, onChange, variant = "light" }: P
           pattern="[0-9]*"
           placeholder="DD"
           maxLength={2}
-          value={d}
+          value={parts.d}
           className={inputCls}
           style={inputStyle}
-          onChange={(e) => {
-            const v = e.target.value.replace(/\D/g, "").slice(0, 2)
-            setD(v)
-            emit(y, m, v)
-          }}
-          onBlur={() => {
-            if (d.length === 1) { const padded = d.padStart(2, "0"); setD(padded); emit(y, m, padded) }
-          }}
+          onChange={(e) => change("d", e.target.value, 2)}
+          onBlur={() => padOnBlur("d")}
         />
         <p className={labelCls}>Day</p>
       </div>
