@@ -3,8 +3,6 @@ import Header from "@/components/layout/Header"
 import Link from "next/link"
 import { list } from "@vercel/blob"
 
-const FREE_TIER_BYTES = 1_073_741_824 // 1 GB
-
 function formatBytes(bytes: number): string {
   if (bytes < 1_048_576) return `${(bytes / 1_024).toFixed(1)} KB`
   if (bytes < 1_073_741_824) return `${(bytes / 1_048_576).toFixed(1)} MB`
@@ -24,7 +22,6 @@ export default async function AdminDashboard() {
   } catch {
     // If blob list fails (e.g. missing token in dev), show 0
   }
-  const pctStorage = Math.min(Math.round((totalBlobBytes / FREE_TIER_BYTES) * 100), 100)
 
   const [
     photoCount,
@@ -162,23 +159,12 @@ export default async function AdminDashboard() {
           <div className="flex items-center justify-between">
             <h2 className="font-medium text-sm">Blob storage</h2>
             <span className="text-xs tabular-nums" style={{ color: "var(--muted)" }}>
-              {formatBytes(totalBlobBytes)} / 1 GB free
+              {formatBytes(totalBlobBytes)} stored
             </span>
           </div>
-          <div className="h-2 rounded-full bg-stone-200 overflow-hidden">
-            <div
-              className="h-full rounded-full transition-all"
-              style={{
-                width: `${pctStorage}%`,
-                background: pctStorage > 80 ? "#dc2626" : pctStorage > 60 ? "#d97706" : "#57534e",
-              }}
-            />
-          </div>
           <p className="text-xs" style={{ color: "var(--muted)" }}>
-            {pctStorage}% used · includes original photos and thumbnails
-            {pctStorage > 80 && (
-              <span className="ml-2 text-red-600 font-medium">Nearing limit — consider upgrading Vercel Blob</span>
-            )}
+            Includes original photos and thumbnails. Storage on Pro is usage-based,
+            not capped at 1 GB.
           </p>
         </div>
 
